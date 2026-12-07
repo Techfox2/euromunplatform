@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isEditionAdmin } from "@/lib/admin";
 import { getCommittees, getCurrentEdition } from "@/lib/edition";
 import { createClient } from "@/lib/supabase/server";
+import { csvResponse, type CsvValue } from "@/lib/csv";
 
 /** One row per delegate, with their application's details. */
 export async function GET() {
@@ -30,7 +31,7 @@ export async function GET() {
     "committee_1", "committee_2", "committee_3", "country_1", "country_2", "country_3", "needs",
   ];
 
-  const rows: (string | number | null | undefined)[][] = [];
+  const rows: CsvValue[][] = [];
   for (const a of apps ?? []) {
     const delegates = [...a.application_delegates].sort((x, y) => x.position - y.position);
     for (const d of delegates) {
@@ -45,21 +46,6 @@ export async function GET() {
     }
   }
 
-  const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
   const filename = `${edition.slug}-applications-${new Date().toISOString().slice(0, 10)}.csv`;
-  return new NextResponse(`﻿${csv}`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "no-store",
-    },
-  });
-}
-
-function csvCell(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  let s = String(value);
-  // Prevent spreadsheet formula injection.
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return csvResponse(filename, header, rows);
 }

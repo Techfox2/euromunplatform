@@ -5,6 +5,7 @@ import { ButtonLink, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDate, getCommittees, getCurrentEdition, isRegistrationOpen } from "@/lib/edition";
 import { createClient } from "@/lib/supabase/server";
+import { getEditionCountries } from "@/lib/committee";
 import { ApplyForm } from "./apply-form";
 import type { ApplicationInput } from "./schema";
 
@@ -27,8 +28,9 @@ export default async function ApplyPage() {
   }
 
   const supabase = await createClient();
-  const [committees, { data: existing }] = await Promise.all([
+  const [committees, countries, { data: existing }] = await Promise.all([
     getCommittees(edition.id),
+    getEditionCountries(edition.id),
     supabase
       .from("applications")
       .select("*, application_delegates(*)")
@@ -36,6 +38,9 @@ export default async function ApplyPage() {
       .eq("applicant_id", user.id)
       .maybeSingle(),
   ]);
+
+  // Suggestions for country preferences: every country in any committee.
+  const countryNames = [...new Set(countries.map((c) => c.name))].sort((a, b) => a.localeCompare(b));
 
   if (existing && existing.status !== "submitted") {
     return (
@@ -95,6 +100,7 @@ export default async function ApplyPage() {
         maxDelegates={edition.max_delegates_per_school}
         userEmail={user.email}
         isEditing={Boolean(existing)}
+        countryNames={countryNames}
       />
     </main>
   );

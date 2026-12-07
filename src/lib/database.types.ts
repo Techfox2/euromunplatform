@@ -17,6 +17,146 @@ export type Database = {
   }
   public: {
     Tables: {
+      allocations: {
+        Row: {
+          application_delegate_id: string
+          assigned_at: string
+          assigned_by: string | null
+          committee_id: string
+          country_id: string
+          delegate_name: string
+          edition_id: string
+          id: string
+          school_name: string | null
+          user_id: string | null
+        }
+        Insert: {
+          application_delegate_id: string
+          assigned_at?: string
+          assigned_by?: string | null
+          committee_id: string
+          country_id: string
+          delegate_name: string
+          edition_id: string
+          id?: string
+          school_name?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          application_delegate_id?: string
+          assigned_at?: string
+          assigned_by?: string | null
+          committee_id?: string
+          country_id?: string
+          delegate_name?: string
+          edition_id?: string
+          id?: string
+          school_name?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "allocations_application_delegate_id_fkey"
+            columns: ["application_delegate_id"]
+            isOneToOne: true
+            referencedRelation: "application_delegates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "allocations_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "allocations_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "allocations_country_id_committee_id_fkey"
+            columns: ["country_id", "committee_id"]
+            isOneToOne: false
+            referencedRelation: "committee_countries"
+            referencedColumns: ["id", "committee_id"]
+          },
+          {
+            foreignKeyName: "allocations_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "allocations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      announcements: {
+        Row: {
+          body: string
+          committee_id: string | null
+          created_at: string
+          created_by: string | null
+          edition_id: string
+          id: string
+          is_public: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          committee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          edition_id: string
+          id?: string
+          is_public?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          committee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          edition_id?: string
+          id?: string
+          is_public?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "editions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_delegates: {
         Row: {
           application_id: string
@@ -142,6 +282,80 @@ export type Database = {
             columns: ["reviewed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_chairs: {
+        Row: {
+          committee_id: string
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          committee_id: string
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          committee_id?: string
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_chairs_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "committee_chairs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_countries: {
+        Row: {
+          committee_id: string
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          committee_id: string
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          committee_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_countries_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
             referencedColumns: ["id"]
           },
         ]
@@ -318,6 +532,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_committee_countries: {
+        Args: { p_committee_id: string; p_names: string[] }
+        Returns: number
+      }
+      assign_seat: {
+        Args: { p_application_delegate_id: string; p_country_id: string }
+        Returns: undefined
+      }
       review_application: {
         Args: {
           p_application_id: string
@@ -405,3 +627,7 @@ export type Edition = Tables<"editions">
 export type Committee = Tables<"committees">
 export type Application = Tables<"applications">
 export type ApplicationDelegate = Tables<"application_delegates">
+export type CommitteeCountry = Tables<"committee_countries">
+export type CommitteeChair = Tables<"committee_chairs">
+export type Allocation = Tables<"allocations">
+export type Announcement = Tables<"announcements">

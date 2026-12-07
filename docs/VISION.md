@@ -1,6 +1,6 @@
 # Euromunplatform: Vision & Structure
 
-> Status: **Draft v0.2**. This is a working document. Change it as decisions get made.
+> Status: **Draft v0.3**. This is a working document. Change it as decisions get made.
 
 ## 1. Vision
 
@@ -36,7 +36,7 @@ Today a MUN conference usually runs on a patchwork of Google Forms, spreadsheets
 | **Secretariat / Admin** | Organizing team | Set up the edition, committees and countries; review applications; allocate by hand; publish schedule and announcements; oversee all committees |
 | **Faculty advisor** | Teacher or school contact | Register the school, submit the delegation (students + preferences), see their students' allocations and documents |
 | **Chair / Dais** | Committee chairs and co-chairs | Run sessions under BERMUN procedure: roll call, recognising speakers, debate times, points, motions, amendments, voting; approve resolutions |
-| **Delegate** | Student participant | Profile, see allocation and committee info, submit position paper, co-write resolutions, join the live session, vote, pass notes |
+| **Delegate** | Student participant | Profile, see allocation and committee info, co-write resolutions, join the live session, vote, pass notes |
 | **Public visitor** | Anyone | Conference info, committees and topics, schedule, how to apply |
 
 A user can hold different roles in different editions (e.g. delegate in 2027, chair in 2028).
@@ -47,10 +47,10 @@ The platform follows the conference timeline. Each phase unlocks different featu
 
 ```
  SETUP ──► REGISTRATION ──► ALLOCATION ──► PREPARATION ──► CONFERENCE ──► WRAP-UP
- Admin      Schools &        Secretariat     Position         Lobbying,     Archive,
- creates    individuals      assigns         papers,          debate,       certificates,
+ Admin      Schools &        Secretariat     Allocations      Lobbying,     Archive,
+ creates    individuals      assigns         published,       debate,       certificates,
  edition,   apply with       countries &     study guides,    amendments,   feedback
- committees preferences      committees      draft resos      voting
+ committees preferences      committees      announcements    voting
                              (by hand)
 ```
 
@@ -71,11 +71,13 @@ The platform follows the conference timeline. Each phase unlocks different featu
 - **Individual application:** delegate applies without a school
 - Committee and country preferences (ranked, as input for the secretariat)
 - Secretariat review dashboard: accept / waitlist / reject
-- **Manual allocation board:** secretariat assigns delegate → committee + country by hand, with a view of preferences next to each name and warnings for conflicts (country already taken in that committee, delegate assigned twice)
-- Notification email when the allocation is published
+- **Country matrix:** the countries of each committee, added by hand, from a preset (all 193 UN member states, Security Council P5) or copied from another committee
+- **Manual allocation board:** secretariat assigns delegate → committee + country by hand, with a view of preferences next to each name. The database prevents a country being taken twice or a delegate getting two seats; the board warns when a seat isn't one of the delegate's choices or when two delegates of one school sit in the same committee
+- **Publishing:** seats become visible to delegates and advisors when the secretariat publishes (moves the edition to *preparation*)
+- **Accounts by email:** school delegates and chairs are linked to their seat automatically when they sign in with the email address that was entered for them
+- Notification email when the allocation is published (*later: needs an email provider*)
 
 ### 5.4 Documents (BERMUN resolution workflow)
-- **Position papers:** delegate uploads before the deadline; chair reviews and gives feedback
 - **Draft resolutions:** written during lobbying in a collaborative editor, with a *main submitter* and co-submitters; preambulatory and operative clauses as structured blocks
 - **Approval:** submitted to the chair (and approval panel, if used) for format checks, then given a number and put on the agenda
 - **Amendments:** first- and second-degree amendments, each targeting a specific clause (add, strike, change), submitted digitally to the chair
@@ -106,7 +108,7 @@ The platform follows the conference timeline. Each phase unlocks different featu
 - **Session log:** every action is recorded with a timestamp for the record and the minutes
 
 ### 5.6 Communication
-- Announcements from the secretariat (whole conference or per committee)
+- Announcements from the secretariat (public, all participants, or one committee); chairs can post to their own committee
 - Conference schedule with the current session highlighted
 - In-app notifications (email for important ones)
 
@@ -139,7 +141,7 @@ The platform follows the conference timeline. Each phase unlocks different featu
 | Database | **Supabase Postgres** | Relational data fits the domain; Row Level Security enforces roles in the database |
 | Auth | **Supabase Auth** | Email/magic link, sessions, linked to role tables |
 | Realtime | **Supabase Realtime** (Postgres changes + broadcast + presence) | Floor requests, votes, timers, roll call |
-| File storage | **Supabase Storage** | Position papers, study guides |
+| File storage | **Supabase Storage** | Study guides and documents, if needed later (study guides are links for now) |
 | UI | Tailwind CSS + shadcn/ui | Fast, accessible, consistent |
 | Email | Resend (or similar) | Allocation and deadline notifications |
 
@@ -155,9 +157,11 @@ profiles            (id → auth.users, name, school_id, ...)
 schools             (id, name, country, advisor_id)
 edition_roles       (user_id, edition_id, role)            -- admin | advisor | chair | delegate
 committees          (id, edition_id, name, topics, procedure_config)
-countries           (id, committee_id, name, flag)          -- country matrix per committee
-applications        (id, edition_id, user_id|school_id, preferences, status)
-allocations         (id, delegate_id, committee_id, country_id, assigned_by)
+committee_countries (id, committee_id, name, sort_order)     -- country matrix per committee
+committee_chairs    (id, committee_id, full_name, email, user_id?)  -- linked by email
+applications        (id, edition_id, applicant_id, kind, status, school/contact fields)
+application_delegates (id, application_id, full_name, email, preferences)
+allocations         (id, application_delegate_id, committee_id, country_id, user_id?, assigned_by)
 
 sessions            (id, committee_id, starts_at, status, current_mode)
 roll_calls          (session_id, country_id, status, marked_by)
@@ -175,7 +179,7 @@ document_versions   (document_id, snapshot, created_at)
 document_submitters (document_id, country_id, kind)                           -- main | co
 amendments          (id, document_id, clause_id, parent_amendment_id, action, content, status)
 
-announcements       (id, edition_id, committee_id?, title, body)
+announcements       (id, edition_id, committee_id?, is_public, title, body, created_by)
 schedule_items      (id, edition_id, title, starts_at, ends_at, location)
 ```
 
@@ -185,7 +189,7 @@ schedule_items      (id, edition_id, title, starts_at, ends_at, location)
 |---|---|---|
 | **0. Foundations** ✅ | Skeleton deployed on Cloudflare | Repo, Next.js + Supabase setup, auth, roles, edition model, CI, deploy pipeline |
 | **1. Public site + registration** ✅ | Schools can apply | Public pages, applications, secretariat review |
-| **2. Allocation + preparation** | Delegates know their country | Manual allocation board, committee pages, position paper upload, announcements |
+| **2. Allocation + preparation** ✅ | Delegates know their country | Country matrix, chairs, manual allocation board, publishing, committee pages, announcements |
 | **3. Live session prototype** | Run one mock committee | Roll call, floor requests, debate timers, points, motions, voting with chair proxy, notes |
 | **4. Resolutions in session** | Full BERMUN resolution workflow | Collaborative drafting, submitters, approval, amendments (1st/2nd degree), voting on resolutions |
 | **5. Polish & dry run** | Ready for real use | Mock conference test with real people, performance on conference Wi-Fi, admin docs |
@@ -206,6 +210,9 @@ Phase 3 is the riskiest and most distinctive part, so an early throwaway prototy
 | Payments | None |
 | Region | Not used in the EU |
 | Stack | Next.js + Supabase, prototype on Cloudflare Workers |
+| Position papers | Not part of the platform |
+| Seat visibility | Delegates and advisors see seats once allocations are published (preparation phase) |
+| Delegate accounts | School delegates don't apply themselves; they sign in with the email their school entered |
 
 ## 11. Open questions
 

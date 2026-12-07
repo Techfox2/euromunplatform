@@ -28,6 +28,14 @@ const FAQ: { q: string; a: string }[] = [
     a: "The secretariat assigns countries and committees by hand, using the preferences you give as a guide. Preferences are not guaranteed.",
   },
   {
+    q: "My school registered me. What do I do?",
+    a: "Nothing until allocations are published. Then sign in with the email address your school entered for you: your dashboard shows your country and committee, and you get access to your committee page with the other delegates, your chairs and announcements.",
+  },
+  {
+    q: "When will I know my country and committee?",
+    a: "Once the secretariat publishes the allocations. Delegates see their seat on their dashboard, and faculty advisors see the seats of their whole delegation.",
+  },
+  {
     q: "When will I hear back?",
     a: "The decision appears on your dashboard as soon as the secretariat has reviewed your application, together with any message from them.",
   },

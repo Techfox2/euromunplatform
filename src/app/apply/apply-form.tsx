@@ -28,8 +28,10 @@ export function ApplyForm({
   maxDelegates,
   userEmail,
   isEditing,
+  countryNames = [],
 }: {
   committees: CommitteeOption[];
+  countryNames?: string[];
   initial: ApplicationInput | null;
   maxDelegates: number;
   userEmail: string;
@@ -85,6 +87,13 @@ export function ApplyForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
+      {countryNames.length > 0 && (
+        <datalist id="country-options">
+          {countryNames.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+      )}
       <input type="hidden" name="payload" value={JSON.stringify(form)} />
 
       <fieldset className="flex flex-col gap-3">
@@ -270,6 +279,8 @@ export function ApplyForm({
                       placeholder={`${slot + 1}. choice (optional)`}
                       value={d.country_preferences?.[slot] ?? ""}
                       onChange={(e) => setPref(i, "country_preferences", slot, e.target.value)}
+                      list={countryNames.length > 0 ? "country-options" : undefined}
+                      autoComplete="off"
                     />
                   ))}
                 </div>

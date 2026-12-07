@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui";
 import { getCommittees, getCurrentEdition } from "@/lib/edition";
 
@@ -29,7 +30,11 @@ export default async function CommitteesPage() {
             <li key={c.id} id={c.abbreviation.toLowerCase()}>
               <Card>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-semibold">{c.name}</h2>
+                  <h2 className="text-lg font-semibold">
+                    <Link href={`/committees/${c.id}`} className="hover:underline">
+                      {c.name}
+                    </Link>
+                  </h2>
                   <span className="text-sm font-medium text-brand">{c.abbreviation}</span>
                 </div>
                 {c.topics.length > 0 && (
@@ -45,6 +50,9 @@ export default async function CommitteesPage() {
                 {c.description && (
                   <p className="mt-3 whitespace-pre-line text-sm text-muted">{c.description}</p>
                 )}
+                <Link href={`/committees/${c.id}`} className="mt-4 mr-4 inline-block text-sm font-medium text-brand hover:underline">
+                  Countries and details →
+                </Link>
                 {c.study_guide_url && (
                   <a
                     href={c.study_guide_url}

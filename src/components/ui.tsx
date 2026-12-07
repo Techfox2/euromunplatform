@@ -85,9 +85,11 @@ export function Field({
 }
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
+  // Default padding unless the caller sets its own (e.g. "p-0").
+  const customPadding = /(^|\s)p-\d/.test(className ?? "");
   return (
     <div
-      className={cn("rounded-lg border border-border bg-surface p-5", className)}
+      className={cn("rounded-lg border border-border bg-surface", !customPadding && "p-5", className)}
       {...props}
     />
   );

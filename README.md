@@ -81,21 +81,31 @@ Alternative: `.github/workflows/deploy.yml` deploys from GitHub Actions on every
 
 ```
 src/
-  app/                 routes (App Router)
-    auth/callback      magic-link landing → session cookie
-    auth/signout       POST to sign out
-    login/             magic-link sign-in
-    dashboard/         signed-in home: profile + roles per edition
-  components/          shared UI
+  app/                   routes (App Router)
+    page.tsx             public home (edition info, public news, committees)
+    committees/          public committee list; [id] = committee page
+                         (roster, chairs and announcements for members)
+    apply/               school / individual application
+    dashboard/           signed-in home: application, seat, delegation,
+                         chaired committees, announcements
+    admin/               secretariat: settings, committees (+ countries and
+                         chairs), applications, allocation board, announcements
+    announcements/       shared Server Actions (secretariat and chairs)
+    auth/, login/        magic-link sign-in and sign-out
+  components/            shared UI
   lib/
-    auth.ts            getCurrentUser(): user, profile, roles per edition
-    supabase/          browser, server and proxy Supabase clients
-    database.types.ts  typed schema (regenerate with db:types)
-  proxy.ts             refreshes the auth session; guards /dashboard
+    auth.ts              getCurrentUser(): user, profile, roles per edition
+    admin.ts             secretariat guards for pages and actions
+    edition.ts           current edition, committees, labels, dates
+    committee.ts         country matrix, chairs, announcements helpers
+    un-member-states.ts  preset country lists
+    supabase/            browser, server and proxy Supabase clients
+    database.types.ts    typed schema (regenerate with db:types)
+  proxy.ts               refreshes the auth session; guards private routes
 supabase/
-  migrations/          SQL migrations (schema + Row Level Security)
-  seed.sql             local dev data
-docs/VISION.md         product vision and roadmap
+  migrations/            SQL migrations (schema + Row Level Security)
+  seed.sql               local dev data
+docs/VISION.md           product vision and roadmap
 ```
 
 ## Authorization model
@@ -103,6 +113,9 @@ docs/VISION.md         product vision and roadmap
 - Every conference year is an **edition**. Users get roles **per edition**: `admin` (secretariat), `advisor`, `chair`, `delegate`.
 - `profiles.is_superadmin` marks platform owners, who can create editions and manage everything.
 - Access is enforced in the database with Row Level Security, using the helpers `private.is_superadmin()`, `private.has_edition_role(edition, role)` and `private.is_edition_admin(edition)`. They live in the `private` schema so they can't be called through the public API. New tables should use these helpers in their policies.
+- Committee access uses `private.is_committee_chair(committee)` and `private.is_committee_member(committee)` (secretariat, the committee's chairs, and, once allocations are published, its delegates and their advisors).
+- **Linking people to seats by email.** Schools register delegates by name and email, and the secretariat adds chairs by name and email. When someone signs in with that email (or already has an account), their seat is linked to their account automatically and they get the `delegate` or `chair` role. Removing their last seat removes the role.
+- **Publishing allocations.** Delegates and advisors only see seats from the `preparation` phase on. The "Publish allocations" button on the allocation board moves the edition there.
 
 ## Known limitations (prototype)
 

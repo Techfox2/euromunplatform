@@ -6,7 +6,16 @@ import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ButtonLink, Card, StatusBadge } from "@/components/ui";
 import { isEditionAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
-import { formatDate, getCurrentEdition, isRegistrationOpen, PHASE_LABELS, STATUS_LABELS } from "@/lib/edition";
+import { AnnouncementList } from "@/components/announcement-list";
+import { allocationsPublished, getAnnouncements, getChairedCommitteeIds, getEditionCountries } from "@/lib/committee";
+import {
+  formatDate,
+  getCommittees,
+  getCurrentEdition,
+  isRegistrationOpen,
+  PHASE_LABELS,
+  STATUS_LABELS,
+} from "@/lib/edition";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole } from "@/lib/database.types";
 
@@ -53,6 +62,35 @@ async function DashboardContent() {
 
   const open = isRegistrationOpen(edition);
   const delegateCount = application?.application_delegates?.[0]?.count ?? 0;
+  const roles = edition ? (user.memberships.find((m) => m.editionId === edition.id)?.roles ?? []) : [];
+  const published = edition ? allocationsPublished(edition.phase) : false;
+
+  // Seats, chaired committees, the delegation's seats and announcements (RLS filters all of these).
+  const [{ data: mySeats }, chairedIds, { data: delegation }, announcements, countries, committees] = edition
+    ? await Promise.all([
+        supabase
+          .from("allocations")
+          .select("committee_id, country_id")
+          .eq("edition_id", edition.id)
+          .eq("user_id", user.id),
+        getChairedCommitteeIds(user.id),
+        application?.kind === "school" && application.status === "accepted"
+          ? supabase
+              .from("application_delegates")
+              .select("id, position, full_name, allocation:allocations(committee_id, country_id, user_id)")
+              .eq("application_id", application.id)
+              .order("position")
+          : Promise.resolve({ data: null }),
+        getAnnouncements(edition.id, { limit: 10 }),
+        getEditionCountries(edition.id),
+        getCommittees(edition.id),
+      ])
+    : [{ data: null }, [], { data: null }, [], [], []];
+
+  const committeeById = new Map(committees.map((c) => [c.id, c]));
+  const countryName = new Map(countries.map((c) => [c.id, c.name]));
+  const seatLabel = (s: { committee_id: string; country_id: string }) =>
+    `${countryName.get(s.country_id) ?? "?"} · ${committeeById.get(s.committee_id)?.name ?? "?"}`;
 
   return (
     <div className="mt-6 flex flex-col gap-6">
@@ -77,14 +115,120 @@ async function DashboardContent() {
         </Card>
       )}
 
-      {edition && (
+
+      {edition && (mySeats?.length ?? 0) > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Your seat</h2>
+          <ul className="flex flex-col gap-3">
+            {mySeats!.map((s) => (
+              <li key={s.country_id}>
+                <Card className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xl font-semibold">{countryName.get(s.country_id)}</p>
+                    <p className="text-sm text-muted">
+                      {committeeById.get(s.committee_id)?.abbreviation} · {committeeById.get(s.committee_id)?.name}
+                    </p>
+                  </div>
+                  <ButtonLink href={`/committees/${s.committee_id}`}>Open committee</ButtonLink>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {edition && roles.includes("delegate") && (mySeats?.length ?? 0) === 0 && !published && (
+        <Card>
+          <p className="font-medium">Your seat</p>
+          <p className="mt-1 text-sm text-muted">
+            The secretariat is assigning countries and committees. Your seat will appear here once allocations are
+            published.
+          </p>
+        </Card>
+      )}
+
+      {edition && chairedIds.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Committees you chair</h2>
+          <ul className="flex flex-col gap-3">
+            {chairedIds.map((id) => {
+              const c = committeeById.get(id);
+              if (!c) return null;
+              return (
+                <li key={id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{c.name}</p>
+                      <p className="text-sm text-muted">{c.abbreviation}</p>
+                    </div>
+                    <ButtonLink href={`/committees/${id}`} variant="secondary">
+                      Open committee
+                    </ButtonLink>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {delegation && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Your delegation</h2>
+          {!published ? (
+            <Card>
+              <p className="text-sm text-muted">
+                The secretariat is assigning countries and committees. Your delegates&apos; seats will appear here once
+                allocations are published.
+              </p>
+            </Card>
+          ) : (
+            <>
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                {delegation.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <div>
+                      <p className="font-medium">{d.full_name}</p>
+                      <p className="text-sm text-muted">
+                        {d.allocation ? seatLabel(d.allocation) : "No seat yet"}
+                      </p>
+                    </div>
+                    {d.allocation && (
+                      <span className="text-xs text-muted">
+                        {d.allocation.user_id ? "Has signed in" : "Hasn't signed in yet"}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted">
+                Ask your delegates to sign in with the email address you entered for them. They&apos;ll see their seat and
+                committee page.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
+      {edition && (roles.length > 0 || announcements.length > 0) && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Announcements</h2>
+          <AnnouncementList announcements={announcements} linkCommittees />
+        </section>
+      )}
+
+      {edition && (application || open || roles.length === 0) && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Your application for {edition.name}</h2>
           {!application ? (
             <Card className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted">
-                {open ? "You haven't applied yet." : "Registration isn't open right now."}
-              </p>
+              <div className="text-sm text-muted">
+                <p>{open ? "You haven't applied yet." : "Registration isn't open right now."}</p>
+                <p className="mt-1 text-xs">
+                  Registered by your school? You don&apos;t need to apply yourself. Your seat appears here once allocations
+                  are published, as long as you signed in with the email address your school entered.
+                </p>
+              </div>
               {open && <ButtonLink href="/apply">Apply now</ButtonLink>}
             </Card>
           ) : (

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { AnnouncementList } from "@/components/announcement-list";
 import { ButtonLink, Card } from "@/components/ui";
+import { getAnnouncements } from "@/lib/committee";
 import {
   formatDate,
   formatDateRange,
@@ -26,7 +28,10 @@ export default async function Home() {
     );
   }
 
-  const committees = await getCommittees(edition.id);
+  const [committees, news] = await Promise.all([
+    getCommittees(edition.id),
+    getAnnouncements(edition.id, { publicOnly: true, limit: 3 }),
+  ]);
   const dates = formatDateRange(edition.starts_on, edition.ends_on);
   const open = isRegistrationOpen(edition);
   const closes = formatDate(edition.registration_closes_on);
@@ -79,6 +84,13 @@ export default async function Home() {
         </div>
       </section>
 
+      {news.length > 0 && (
+        <section className="mt-14 max-w-3xl">
+          <h2 className="mb-4 text-xl font-semibold">News</h2>
+          <AnnouncementList announcements={news} showAudience={false} />
+        </section>
+      )}
+
       {edition.description && (
         <section className="mt-14 max-w-3xl">
           <h2 className="text-xl font-semibold">About the conference</h2>
@@ -97,14 +109,16 @@ export default async function Home() {
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {committees.slice(0, 6).map((c) => (
               <li key={c.id}>
-                <Card className="h-full">
-                  <p className="text-xs font-medium uppercase tracking-wide text-brand">
-                    {c.abbreviation}
-                  </p>
-                  <p className="mt-1 font-medium">{c.name}</p>
-                  {c.topics.length > 0 && (
-                    <p className="mt-2 line-clamp-2 text-sm text-muted">{c.topics.join(" · ")}</p>
-                  )}
+                <Card className="h-full transition-colors hover:border-brand">
+                  <Link href={`/committees/${c.id}`} className="block">
+                    <p className="text-xs font-medium uppercase tracking-wide text-brand">
+                      {c.abbreviation}
+                    </p>
+                    <p className="mt-1 font-medium">{c.name}</p>
+                    {c.topics.length > 0 && (
+                      <p className="mt-2 line-clamp-2 text-sm text-muted">{c.topics.join(" · ")}</p>
+                    )}
+                  </Link>
                 </Card>
               </li>
             ))}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { requireAdminPage } from "@/lib/admin";
+import { allocationsPublished, getEditionCountries } from "@/lib/committee";
 import { getCommittees, STATUS_LABELS } from "@/lib/edition";
 import { createClient } from "@/lib/supabase/server";
 import { Constants, type ApplicationStatus } from "@/lib/database.types";
@@ -12,13 +13,16 @@ export default async function AdminOverviewPage() {
   const { edition } = await requireAdminPage();
   const supabase = await createClient();
 
-  const [committees, { data: apps }] = await Promise.all([
+  const [committees, countries, { data: apps }, { count: seatCount }] = await Promise.all([
     getCommittees(edition.id),
+    getEditionCountries(edition.id),
     supabase
       .from("applications")
       .select("status, kind, application_delegates(count)")
       .eq("edition_id", edition.id),
+    supabase.from("allocations").select("id", { count: "exact", head: true }).eq("edition_id", edition.id),
   ]);
+  const published = allocationsPublished(edition.phase);
 
   const byStatus = Object.fromEntries(
     Constants.public.Enums.application_status.map((s) => [s, { apps: 0, delegates: 0 }]),
@@ -81,6 +85,19 @@ export default async function AdminOverviewPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mt-8">
+        <div className="mb-3 flex items-end justify-between gap-4">
+          <h2 className="text-lg font-semibold">Allocations</h2>
+          <ButtonLink href="/admin/allocations" variant="secondary">
+            Open allocation board
+          </ButtonLink>
+        </div>
+        <p className="text-sm text-muted">
+          {seatCount ?? 0} of {byStatus.accepted.delegates} accepted delegates have a seat · {countries.length} seats in total ·{" "}
+          {published ? "published to delegates and advisors" : "not published yet"}
+        </p>
       </section>
 
       <section className="mt-8">
